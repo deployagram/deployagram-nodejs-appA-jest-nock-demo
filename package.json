@@ -1,0 +1,26 @@
+{
+  "name": "deployagram-nodejs-appA-jest-nock-demo",
+  "version": "0.0.1",
+  "private": true,
+  "description": "AppA, a Node.js HTTP client that calls two services, BookOverflow and AliceMessager. Its tests use Jest and Nock, which stub each service with its own scope, mirroring the Android demo.",
+  "license": "Unlicense",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "node --env-file-if-exists=.env ./node_modules/jest/bin/jest.js"
+  },
+  "devDependencies": {
+    "@jest/globals": "^30.5.2",
+    "@swc/core": "^1.16.22",
+    "@swc/jest": "^0.2.39",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.5",
+    "jest": "^30.5.2",
+    "nock": "^14.0.17",
+    "typescript": "^7.0.2"
+  }
+}
