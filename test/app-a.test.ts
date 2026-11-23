@@ -1,9 +1,15 @@
-import nock from 'nock';
-import { afterEach, beforeAll, describe, expect, it } from '@jest/globals';
+import nock, { type Scope } from 'nock';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from '@jest/globals';
+import { DiagramLoggerClient } from '@deployagram/logger-client';
+import { recordNock, type NockRecorder } from '@deployagram/nock';
 import { AppA } from '../src/app-a.js';
+import { useDeployagram } from './support/deployagram.js';
 
 const BOOK_OVERFLOW_URL = 'http://localhost:9101';
 const ALICE_MESSAGER_URL = 'http://localhost:9102';
+/** The names the services have on the Deployagram diagram, as the Android demo names them. */
+const BOOK_OVERFLOW_CALLEE = 'ORG_ctm_01m1j08sx96792d2tysabvyadp:BookOverflow';
+const ALICE_MESSAGER_CALLEE = 'AliceMessager';
 const EMAIL = 'reader@example.com';
 const BOOK = {
   name: 'Refactoring',
@@ -13,13 +19,27 @@ const BOOK = {
 };
 
 describe('AppATest', () => {
+  // Declared before the adapter, so in Jest it runs first: each recorder is flushed before the test's end is marked.
+  afterEach(async () => {
+    for (const recorder of recorders) await recorder.flush();
+    for (const recorder of recorders) recorder.stop();
+    recorders.length = 0;
+    nock.cleanAll();
+  });
+
+  // The Collector is the one the wrapper started. The adapter marks each test's end on it.
+  const deployagram = useDeployagram({ name: 'AppATest' });
+
+  const recorders: NockRecorder[] = [];
+  let logger: DiagramLoggerClient;
   let app: AppA;
 
   beforeAll(() => {
+    logger = new DiagramLoggerClient({ baseUrl: deployagram.collectorUrl });
     app = new AppA({ bookOverflowUrl: BOOK_OVERFLOW_URL, aliceMessagerUrl: ALICE_MESSAGER_URL });
   });
 
-  afterEach(() => {
+  afterAll(() => {
     nock.cleanAll();
   });
 
@@ -48,35 +68,44 @@ describe('AppATest', () => {
     thenAliceMessagerWasSentAnEmptyPayload(aliceMessagerBodies);
   });
 
-  // Given: BookOverflow has a book for the reader. The request is for JSON, with the email in the query.
+  // Given: BookOverflow has a book for the reader. Each service has its own Nock scope, with its own recorder, so
+  // each call is recorded under the right callee.
   function givenBookOverflowRecommendsABook(queries: string[]): void {
-    nock(BOOK_OVERFLOW_URL)
+    const scope = nock(BOOK_OVERFLOW_URL)
       .get('/BookOverflow/suggestion')
       .query(true)
       .reply(function (uri) {
         queries.push(uri);
         return [200, BOOK, { 'Content-Type': 'application/json' }];
       });
+    recordScope(scope, BOOK_OVERFLOW_CALLEE);
   }
 
   // Given: AliceMessager answers Hello with World.
   function givenAliceMessagerAnswersHelloWithWorld(bodies: unknown[]): void {
-    nock(ALICE_MESSAGER_URL)
+    const scope = nock(ALICE_MESSAGER_URL)
       .post('/AliceMessager/config')
       .reply(function (_uri, body) {
         bodies.push(body);
         return [200, { message: 'World' }, { 'Content-Type': 'application/json' }];
       });
+    recordScope(scope, ALICE_MESSAGER_CALLEE);
   }
 
   // Given: AliceMessager answers anything else, including an empty payload, with 400.
   function givenAliceMessagerIsSomeoneThere(bodies: unknown[]): void {
-    nock(ALICE_MESSAGER_URL)
+    const scope = nock(ALICE_MESSAGER_URL)
       .post('/AliceMessager/config')
       .reply(function (_uri, body) {
         bodies.push(body);
         return [400, { message: 'Is someone there?' }, { 'Content-Type': 'application/json' }];
       });
+    recordScope(scope, ALICE_MESSAGER_CALLEE);
+  }
+
+  // Records one service's calls to the Collector, under the app's name and the service's callee name.
+  function recordScope(scope: Scope, callee: string): void {
+    recorders.push(recordNock(scope, { logger, caller: 'AliceA', callee }));
   }
 
   // When: a reader asks BookOverflow for a book, with an email.
