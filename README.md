@@ -20,3 +20,15 @@ npm test
 ```
 
 Each service is a Nock scope. The tests check the book, the requests sent and the replies.
+
+The Collector records the two services' calls in the order they happened. That needs `@deployagram/nock` 1.0.1 or later:
+version 1.0.0 records each service's calls on its own queue, so the calls can interleave on the diagram.
+
+## Licence
+
+The tests need a Deployagram licence. The licence is not in this repository. Get your own at [deployagram.com](https://deployagram.com), then put these two local files in this folder. Git ignores both:
+
+- `.env` with `DEPLOYAGRAM_LICENSE_KEY=<your key>`, and the cloud credentials if the tests use them
+- `.deployagram`, the licence file that comes with your key
+
+Without a licence the Proxy or Collector stops at start-up, and the tests fail.
